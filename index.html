@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบประเมินความพึงพอใจการอบรม</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+    </style>
+</head>
+<body class="bg-[#EBF8FF] min-h-screen text-gray-800 flex flex-col justify-between">
+
+    <nav class="bg-[#90CDF4] text-slate-700 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <span class="text-base md:text-lg font-bold tracking-wide truncate max-w-[200px] sm:max-w-none" id="nav-course-title">ระบบประเมินความพึงพอใจ</span>
+            </div>
+            <div id="admin-nav-controls" class="hidden space-x-1 sm:space-x-2">
+                <button onclick="switchView('form')" id="btn-form" class="text-xs md:text-sm px-3 py-1.5 rounded-lg bg-[#63B3ED] text-white font-medium shadow-sm transition">หน้าแบบฟอร์ม</button>
+                <button onclick="switchView('admin')" id="btn-admin" class="text-xs md:text-sm px-3 py-1.5 rounded-lg text-slate-600 hover:bg-[#63B3ED] hover:text-white font-medium transition">หลังบ้าน (Admin)</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-2 sm:px-4 py-4 md:py-8 w-full flex-1">
+
+        <div id="view-form" class="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-[#BEE3F8] overflow-hidden">
+            <div class="bg-gradient-to-r from-[#BEE3F8] to-[#90CDF4] p-6 md:p-8 text-slate-700 text-center border-b border-[#BEE3F8]">
+                <h1 class="text-xl md:text-2xl font-bold mb-2" id="form-header-title">แบบประเมินความพึงพอใจในการอบรม</h1>
+                <p class="text-slate-600 text-xs md:text-sm font-medium" id="form-header-date">วันที่อบรม: -</p>
+            </div>
+
+            <form id="evaluation-form" class="p-4 md:p-8 space-y-6 md:space-y-8" onsubmit="submitForm(event)">
+                
+                <div id="form-questions-container" class="space-y-6 md:space-y-8">
+                    </div>
+                
+                <div class="bg-white border border-[#BEE3F8] rounded-xl overflow-hidden shadow-sm">
+                    <div class="px-4 py-3 font-bold text-sm md:text-base bg-[#EBF8FF] text-slate-700 border-b border-[#BEE3F8]">ข้อเสนอแนะเพิ่มเติม</div>
+                    <div class="p-4">
+                        <textarea id="input-suggestions" rows="3" class="w-full p-3 border border-[#90CDF4] rounded-xl focus:ring-2 focus:ring-[#63B3ED] focus:border-[#63B3ED] text-xs md:text-sm placeholder-gray-400" placeholder="พิมพ์ข้อเสนอแนะหรือความคิดเห็นเพิ่มเติมของคุณที่นี่..."></textarea>
+                    </div>
+                </div>
+
+                <div class="pt-4 text-center">
+                    <button type="submit" class="w-full md:w-auto px-10 py-3.5 bg-[#63B3ED] hover:bg-[#4299E1] text-white font-bold rounded-xl shadow-md transition transform active:scale-95 text-sm md:text-base">
+                        ส่งแบบประเมินความพึงพอใจ
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div id="view-admin" class="hidden space-y-6 md:space-y-8">
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
+                <div class="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-[#BEE3F8] flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base md:text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                            <span class="p-1.5 bg-[#EBF8FF] text-[#3182CE] rounded-lg text-xs md:text-sm">⚙️</span> ตั้งค่าหลักสูตร & QR Code
+                        </h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">ชื่อหลักสูตร</label>
+                                <input type="text" id="input-course-name" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#63B3ED] text-xs md:text-sm" value="การปฏิบัติงานบนที่สูง สำหรับผู้ปฏิบัติงาน รุ่น 1">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">วันที่อบรม</label>
+                                <input type="date" id="input-course-date" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#63B3ED] text-xs md:text-sm" value="2026-03-19">
+                            </div>
+                            <button onclick="saveCourseSettings()" class="w-full py-2 bg-[#63B3ED] hover:bg-[#4299E1] text-white text-xs md:text-sm font-semibold rounded-lg transition shadow-sm">อัปเดตข้อมูลหลักสูตร</button>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 pt-4 border-t border-gray-100 flex flex-col items-center justify-center bg-gray-50 p-3 rounded-xl border border-dashed border-[#90CDF4]">
+                        <span class="text-xs font-bold text-slate-600 mb-2">QR Code สำหรับผู้เข้าอบรมสแกน</span>
+                        <div id="admin-qrcode" class="p-2 bg-white rounded border border-gray-200 min-h-[140px] flex items-center justify-center"></div>
+                        <p class="text-[10px] text-gray-400 mt-2 text-center">คลิกขวาที่รูปภาพเพื่อคัดลอกหรือบันทึกได้เลย</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-[#BEE3F8] flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base md:text-lg font-bold text-gray-900 mb-2 flex items-center gap-2">
+                            <span class="p-1.5 bg-[#EBF8FF] text-[#3182CE] rounded-lg text-xs md:text-sm">📥</span> นำเข้าผลคะแนนจากผู้ใช้
+                        </h3>
+                        <p class="text-[11px] text-gray-500 mb-2">นำรหัสข้อความที่ผู้ใช้ส่งมา วางลงในช่องนี้เพื่อบันทึกสถิติเข้าระบบหลัก</p>
+                        <div class="flex gap-2">
+                            <input type="text" id="input-import-code" class="flex-1 px-3 py-1.5 border border-[#90CDF4] text-xs rounded-lg text-gray-600" placeholder="วางรหัสผลคะแนนที่นี่...">
+                            <button onclick="importResponseCode()" class="px-3 py-1.5 bg-[#63B3ED] hover:bg-[#4299E1] text-xs font-semibold rounded-lg text-white transition shrink-0">บันทึกผล</button>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-gray-100">
+                        <label class="block text-[11px] font-medium text-gray-500 mb-1">ลิงก์หน้าเว็บหลักสำหรับแชร์:</label>
+                        <input type="text" id="input-form-url" readonly class="w-full px-2 py-1 bg-gray-50 border border-gray-200 text-[10px] rounded text-gray-400 select-all truncate">
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-[#BEE3F8] flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-base md:text-lg font-bold text-gray-900 mb-2 flex items-center gap-2">
+                            <span class="p-1.5 bg-[#EBF8FF] text-[#3182CE] rounded-lg text-xs md:text-sm">📊</span> สรุปจำนวนผู้ตอบ
+                        </h3>
+                        <div class="mt-2 text-center">
+                            <span class="text-4xl md:text-5xl font-black text-[#4299E1]" id="stat-respondents-count">0</span>
+                            <span class="text-gray-500 ml-2 text-xs md:text-sm">คน</span>
+                        </div>
+                    </div>
+                    <div class="space-y-2 mt-4">
+                        <button onclick="exportToExcel()" class="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs md:text-sm font-semibold rounded-lg transition shadow-sm flex items-center justify-center gap-2">
+                            📥 ดาวน์โหลด Excel (.xlsx)
+                        </button>
+                        <button onclick="clearAllData()" class="w-full py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-medium rounded-lg transition flex items-center justify-center gap-1">
+                            🗑️ ล้างข้อมูลทั้งหมดเป็น 0
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-[#BEE3F8]">
+                <h3 class="text-base md:text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <span class="p-1.5 bg-[#EBF8FF] text-[#3182CE] rounded-lg text-xs md:text-sm">🎨</span> Dashboard ภาพรวมผลคะแนนเฉลี่ย
+                </h3>
+                <div class="h-64 md:h-80 w-full relative">
+                    <canvas id="dashboardChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-[#BEE3F8]">
+                <h3 class="text-base md:text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <span class="p-1.5 bg-[#EBF8FF] text-[#3182CE] rounded-lg text-xs md:text-sm">💬</span> รายการข้อเสนอแนะเพิ่มเติมจากผู้เข้าอบรม
+                </h3>
+                <div id="admin-suggestions-list" class="max-h-48 overflow-y-auto space-y-2 text-xs md:text-sm text-gray-600 divide-y divide-gray-100">
+                    <p class="text-gray-400 py-2">ยังไม่มีข้อเสนอแนะส่งเข้ามา</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-[#BEE3F8] overflow-hidden">
+                <div class="p-4 md:p-6 border-b border-[#BEE3F8] bg-[#EBF8FF] flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+                    <div>
+                        <h3 class="text-base md:text-lg font-bold text-gray-900">ตารางสรุปผลคะแนนเฉลี่ยภาพรวม</h3>
+                    </div>
+                    <div class="text-[11px] grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white p-2 rounded-xl border border-[#90CDF4]">
+                        <div class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded text-center font-medium">3.51-4.00 ดีมาก</div>
+                        <div class="px-2 py-1 bg-blue-50 text-blue-700 rounded text-center font-medium">2.51-3.50 ดี</div>
+                        <div class="px-2 py-1 bg-amber-50 text-amber-700 rounded text-center font-medium">1.51-2.50 พอใช้</div>
+                        <div class="px-2 py-1 bg-rose-50 text-rose-700 rounded text-center font-medium">1.00-1.50 ปรับปรุง</div>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[700px]">
+                        <thead>
+                            <tr class="bg-[#90CDF4]/30 text-slate-700 font-bold text-xs md:text-sm border-b border-[#90CDF4]">
+                                <th class="p-3 w-32 text-center">Section</th>
+                                <th class="p-3 w-16 text-center">ลำดับที่</th>
+                                <th class="p-3">รายการประเมินความพึงพอใจ</th>
+                                <th class="p-3 w-28 text-center">จำนวนผู้ประเมิน</th>
+                                <th class="p-3 w-28 text-center">ค่าเฉลี่ย</th>
+                                <th class="p-3 w-32 text-center">แปลความหมาย</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body" class="text-xs md:text-sm divide-y divide-gray-100"></tbody>
+                        <tfoot>
+                            <tr id="summary-table-footer" class="bg-[#63B3ED] text-white font-bold text-xs md:text-sm"></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-gray-100 p-4 rounded-xl border border-gray-200 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-gray-500">
+                <span>🔧 เครื่องมือแอดมินจำลองผล:</span>
+                <button onclick="loadMockData()" class="w-full sm:w-auto px-3 py-1 bg-white hover:bg-gray-50 border border-gray-300 rounded shadow-sm text-gray-700 font-medium transition">
+                    🔄 โหลดข้อมูลทดสอบ 16 คนตามรูปภาพตัวอย่าง
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="mt-10 border-t border-[#BEE3F8] bg-white py-4 text-center text-[11px] text-gray-400">
+        &copy; 2026 ระบบประเมินผลออนไลน์พัฒนาเพื่อใช้งานบน GitHub Pages
+    </footer>
+
+    <script>
+        // โครงสร้างคำถามทั้ง 4 หัวข้อหลัก (อ้างอิงจากแบบฟอร์มทางการ)
+        const sectionsConfig = [
+            {
+                id: 'sec1', title: 'หลักสูตร', color: 'bg-emerald-50 text-emerald-800 border-emerald-100',
+                items: [
+                    'หลักสูตรตรงกับความสนใจของท่าน',
+                    'เนื้อหาการอบรมสอดคล้องกับวัตถุประสงค์ของหลักสูตร',
+                    'เอกสารหรือสื่อประกอบสอดคล้องกับวัตถุประสงค์ของหลักสูตร',
+                    'ท่านสามารถนำความรู้ที่ได้ไปใช้ประโยชน์ต่อตนเองและหน่วยงาน',
+                    'ความรู้ความเข้าใจที่ท่านได้รับหลังจบการอบรม',
+                    'เวลาที่ใช้ในการอบรม'
+                ]
+            },
+            {
+                id: 'sec2', title: 'วิทยากร', color: 'bg-rose-50 text-rose-800 border-rose-100',
+                items: [
+                    'มีความรู้และประสบการณ์ตรงกับหลักสูตรที่สอน',
+                    'มีเทคนิคและวิธีการฝึกอบรมที่น่าสนใจ เข้าใจง่าย ก่อเกิดการเรียนรู้',
+                    'มีการอธิบายและยกตัวอย่างได้ชัดเจน',
+                    'ลำดับการบรรยายเนื้อหาเข้าใจง่าย ต่อเนื่อง',
+                    'วิทยากรมีการตอบข้อซักถามได้ตรงประเด็น',
+                    'การรักษาเวลาของวิทยากร'
+                ]
+            },
+            {
+                id: 'sec3', title: 'สถานที่', color: 'bg-amber-50 text-amber-800 border-amber-100',
+                items: [
+                    'ความพร้อมของสถานที่อบรมและสภาแวดล้อมโดยรอบ',
+                    'ความพร้อมของอุปกรณ์โสตทัศนูปกรณ์ เช่น ไมโครโฟน ลำโพง จอภาพ',
+                    'ความพึงพอใจต่ออาหาร',
+                    'ความพึงพอใจต่อของว่างและเครื่องดื่ม'
+                ]
+            },
+            {
+                id: 'sec4', title: 'หน่วยงาน HRD', color: 'bg-blue-50 text-blue-800 border-blue-100',
+                items: [
+                    'การติดต่อประสานงานก่อนเข้ารับการฝึกอบรม',
+                    'การบริการและการอำนวยความสะดวก'
+                ]
+            }
+        ];
+
+        let appData = {
+            courseName: 'การปฏิบัติงานบนที่สูง สำหรับผู้ปฏิบัติงาน รุ่น 1',
+            courseDate: '2026-03-19',
+            responses: [] 
+        };
+        
+        let chartInstance = null;
+        let qrCodeInstance = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // โหลดและสร้างหน้าฟอร์มทันที มั่นใจได้ว่าหัวข้อจะแสดงครบถ้วน
+            try {
+                loadDataFromStorage();
+                generateFormFields();
+                updateFormTitles();
+            } catch (err) {
+                console.error("Form Render Error: ", err);
+            }
+
+            // จัดการระบบหลังบ้านแอดมิน แยกการทำงานเพื่อไม่ให้กระทบหน้าเว็บหลัก
+            try {
+                checkAdminAccess();
+                initSettingsUI();
+                renderAdminDashboard();
+                
+                const formUrl = window.location.href.split('?')[0];
+                const urlInput = document.getElementById('input-form-url');
+                if (urlInput) urlInput.value = formUrl;
+                generateAdminQRCode(formUrl);
+            } catch (err) {
+                console.error("Admin Mode Error: ", err);
+            }
+        });
+
+        function checkAdminAccess() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const mode = urlParams.get('mode');
+            const adminControls = document.getElementById('admin-nav-controls');
+            if (adminControls) {
+                if (mode === 'admin') {
+                    adminControls.classList.remove('hidden');
+                } else {
+                    adminControls.classList.add('hidden');
+                    switchView('form');
+                }
+            }
+        }
+
+        function loadDataFromStorage() {
+            const saved = localStorage.getItem('satisfaction_survey_db');
+            if (saved) {
+                try { appData = JSON.parse(saved); } catch(e) { console.error(e); }
+            }
+        }
+
+        function saveDataToStorage() {
+            localStorage.setItem('satisfaction_survey_db', JSON.stringify(appData));
+        }
+
+        function initSettingsUI() {
+            const nameEl = document.getElementById('input-course-name');
+            const dateEl = document.getElementById('input-course-date');
+            if (nameEl) nameEl.value = appData.courseName;
+            if (dateEl) dateEl.value = appData.courseDate;
+        }
+
+        function updateFormTitles() {
+            const dateObj = new Date(appData.courseDate);
+            const formattedDate = !isNaN(dateObj) ? dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) : appData.courseDate;
+            
+            const navTitle = document.getElementById('nav-course-title');
+            const headerTitle = document.getElementById('form-header-title');
+            const headerDate = document.getElementById('form-header-date');
+
+            if (navTitle) navTitle.innerText = appData.courseName;
+            if (headerTitle) headerTitle.innerText = appData.courseName;
+            if (headerDate) headerDate.innerText = `วันที่อบรม: ${formattedDate}`;
+        }
+
+        function generateAdminQRCode(url) {
+            const qrContainer = document.getElementById('admin-qrcode');
+            if (!qrContainer) return;
+            qrContainer.innerHTML = ''; 
+            if (typeof QRCode !== 'undefined') {
+                qrCodeInstance = new QRCode(qrContainer, {
+                    text: url, width: 140, height: 140,
+                    colorDark : "#2B6CB0", colorLight : "#FFFFFF",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+            } else {
+                qrContainer.innerHTML = '<span class="text-xs text-rose-500">โหลด QR Code ไม่สำเร็จ</span>';
+            }
+        }
+
+        function saveCourseSettings() {
+            const nameEl = document.getElementById('input-course-name');
+            const dateEl = document.getElementById('input-course-date');
+            if (nameEl) appData.courseName = nameEl.value;
+            if (dateEl) appData.courseDate = dateEl.value;
+            saveDataToStorage();
+            updateFormTitles();
+            renderAdminDashboard();
+            alert('บันทึกการตั้งค่าหลักสูตรเรียบร้อยแล้ว!');
+        }
+
+        function switchView(view) {
+            const formView = document.getElementById('view-form');
+            const adminView = document.getElementById('view-admin');
+            const btnForm = document.getElementById('btn-form');
+            const btnAdmin = document.getElementById('btn-admin');
+
+            if (!formView || !adminView) return;
+
+            if (view === 'form') {
+                formView.classList.remove('hidden');
+                adminView.classList.add('hidden');
+                if (btnForm) btnForm.className = "text-xs md:text-sm px-3 py-1.5 rounded-lg bg-[#63B3ED] text-white font-medium shadow-sm transition";
+                if (btnAdmin) btnAdmin.className = "text-xs md:text-sm px-3 py-1.5 rounded-lg text-slate-600 hover:bg-[#63B3ED] hover:text-white font-medium transition";
+            } else {
+                formView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                if (btnForm) btnForm.className = "text-xs md:text-sm px-3 py-1.5 rounded-lg text-slate-600 hover:bg-[#63B3ED] hover:text-white font-medium transition";
+                if (btnAdmin) btnAdmin.className = "text-xs md:text-sm px-3 py-1.5 rounded-lg bg-[#63B3ED] text-white font-medium shadow-sm transition";
+                renderAdminDashboard();
+            }
+        }
+
+        // 🛠️ ฟังก์ชันสร้างข้อคำถามฉบับปรับปรุงใหม่ แก้ปัญหากล่องข้อความหาย
+        function generateFormFields() {
+            const container = document.getElementById('form-questions-container');
+            if (!container) return;
+            container.innerHTML = ''; // ล้างค่าเก่าออกก่อน
+
+            sectionsConfig.forEach((sec) => {
+                // สร้างกล่องบล็อกใหญ่ของแต่ละหมวดหมู่
+                const sectionBlock = document.createElement('div');
+                sectionBlock.className = "bg-white border border-[#BEE3F8] rounded-xl overflow-hidden shadow-sm";
+                
+                // กำหนดโครงสร้าง HTML ของแต่ละหมวด
+                sectionBlock.innerHTML = `
+                    <div class="px-4 py-3 font-bold text-sm md:text-base flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1.5 bg-[#EBF8FF] text-slate-700 border-b border-[#BEE3F8]">
+                        <span>หมวด: ${sec.title}</span>
+                        <span class="text-[10px] md:text-xs font-normal text-gray-500 bg-white/70 px-2 py-0.5 rounded border border-[#90CDF4]">คะแนน: 4=ดีมาก, 3=ดี, 2=พอใช้, 1=ปรับปรุง</span>
+                    </div>
+                    <div class="p-2 md:p-4 divide-y divide-gray-100" id="sub-items-${sec.id}">
+                        </div>
+                `;
+                container.appendChild(sectionBlock);
+
+                // ค้นหากล่องย่อยที่พึ่งสร้างเสร็จเพื่อเติมรายการคำถามเข้าไปทันที
+                const subContainer = sectionBlock.querySelector(`#sub-items-${sec.id}`);
+                if (!subContainer) return;
+
+                sec.items.forEach((itemText, iIdx) => {
+                    const row = document.createElement('div');
+                    row.className = "py-4 px-2 flex flex-col md:flex-row md:items-center md:justify-between gap-3 hover:bg-[#EBF8FF]/50 transition rounded-lg";
+                    row.innerHTML = `
+                        <div class="text-xs md:text-sm font-medium text-gray-800 md:flex-1 leading-relaxed">
+                            <span class="inline-block text-[#63B3ED] w-5 font-bold text-xs">${iIdx + 1}.</span> ${itemText}
+                        </div>
+                        <div class="grid grid-cols-4 gap-2 w-full md:w-auto md:flex md:items-center md:gap-4 justify-end shrink-0">
+                            ${[4, 3, 2, 1].map(score => `
+                                <label class="flex flex-col items-center justify-center cursor-pointer py-1.5 px-2 w-full md:w-12 rounded-xl border border-[#BEE3F8] bg-[#EBF8FF]/30 hover:bg-[#90CDF4]/30 transition select-none active:scale-95">
+                                    <span class="font-mono font-black text-xs md:text-sm text-[#3182CE] mb-1">${score}</span>
+                                    <input type="radio" required name="score_${sec.id}_${iIdx}" value="${score}" class="w-4 h-4 text-[#63B3ED] border-gray-300 focus:ring-[#63B3ED]">
+                                </label>
+                            `).join('')}
+                        </div>
+                    `;
+                    subContainer.appendChild(row);
+                });
+            });
+        }
+
+        function submitForm(event) {
+            event.preventDefault();
+            const scoresObj = {};
+            let valid = true;
+
+            sectionsConfig.forEach(sec => {
+                sec.items.forEach((_, iIdx) => {
+                    const key = `score_${sec.id}_${iIdx}`;
+                    const radios = document.getElementsByName(key);
+                    let selectedValue = null;
+                    for (const radio of radios) {
+                        if (radio.checked) { selectedValue = parseInt(radio.value); break; }
+                    }
+                    if (selectedValue === null) valid = false;
+                    else scoresObj[`${sec.id}_${iIdx}`] = selectedValue;
+                });
+            });
+
+            if (!valid) { alert('กรุณาเลือกคะแนนประเมินให้ครบถ้วนทุกข้อ'); return; }
+
+            const suggestionText = document.getElementById('input-suggestions').value.trim();
+            const payload = { s: scoresObj, g: suggestionText || "" };
+            const encodedData = btoa(encodeURIComponent(JSON.stringify(payload)));
+            
+            navigator.clipboard.writeText(encodedData).then(() => {
+                alert('ส่งประเมินสำเร็จ! ระบบคัดลอก "รหัสส่งคะแนน" ลงในเครื่องเรียบร้อย นำไปวางส่งให้แอดมินทางไลน์ได้เลยครับ');
+            }).catch(() => {
+                prompt('ส่งประเมินสำเร็จ! กรุณาก๊อปปี้รหัสข้อความด้านล่างนี้ ส่งให้แอดมินในไลน์เพื่อบันทึกผล:', encodedData);
+            });
+
+            document.getElementById('evaluation-form').reset();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function importResponseCode() {
+            const codeInput = document.getElementById('input-import-code');
+            if (!codeInput) return;
+            const code = codeInput.value.trim();
+            if (!code) { alert('กรุณาวางรหัสคะแนนก่อนกดยืนยัน'); return; }
+
+            try {
+                const decodedStr = decodeURIComponent(atob(code));
+                const parsed = JSON.parse(decodedStr);
+                if (!parsed.s) { throw new Error(); }
+
+                const newResponse = {
+                    timestamp: new Date().toISOString(),
+                    scores: parsed.s,
+                    suggestion: parsed.g || ""
+                };
+
+                appData.responses.push(newResponse);
+                saveDataToStorage();
+                renderAdminDashboard();
+                codeInput.value = '';
+                alert('นำเข้าข้อมูลสำเร็จและบันทึกสถิติเรียบร้อยครับ!');
+            } catch (e) {
+                alert('รหัสส่งผลประเมินไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง');
+            }
+        }
+
+        function interpretScore(mean) {
+            if (mean === 0) return { text: '-', class: 'bg-gray-50 text-gray-400 border-gray-200' };
+            if (mean >= 3.51) return { text: 'ดีมาก', class: 'bg-emerald-50 text-emerald-700 border-emerald-100' };
+            if (mean >= 2.51) return { text: 'ดี', class: 'bg-blue-50 text-blue-700 border-blue-100' };
+            if (mean >= 1.51) return { text: 'พอใช้', class: 'bg-amber-50 text-amber-700 border-amber-100' };
+            return { text: 'ปรับปรุง', class: 'bg-rose-50 text-rose-700 border-rose-100' };
+        }
+
+        function renderAdminDashboard() {
+            const countEl = document.getElementById('stat-respondents-count');
+            if (!countEl) return; 
+
+            const count = appData.responses.length;
+            countEl.innerText = count;
+
+            const itemSummaries = {};
+            const sectionSums = {};
+            const sectionCounts = {};
+
+            sectionsConfig.forEach(sec => {
+                sectionSums[sec.id] = 0;
+                sectionCounts[sec.id] = 0;
+                sec.items.forEach((_, iIdx) => {
+                    itemSummaries[`${sec.id}_${iIdx}`] = { sum: 0, count: 0 };
+                });
+            });
+
+            const sugListContainer = document.getElementById('admin-suggestions-list');
+            if (sugListContainer) {
+                sugListContainer.innerHTML = '';
+                let hasSuggestions = false;
+
+                appData.responses.forEach(resp => {
+                    Object.keys(resp.scores).forEach(key => {
+                        if (itemSummaries[key] !== undefined) {
+                            const val = resp.scores[key];
+                            itemSummaries[key].sum += val;
+                            itemSummaries[key].count += 1;
+                            const secId = key.split('_')[0];
+                            sectionSums[secId] += val;
+                            sectionCounts[secId] += 1;
+                        }
+                    });
+
+                    if (resp.suggestion && resp.suggestion.trim() !== "") {
+                        hasSuggestions = true;
+                        const pNode = document.createElement('p');
+                        pNode.className = "py-2 border-b border-gray-100 text-slate-700";
+                        pNode.innerText = `• ${resp.suggestion}`;
+                        sugListContainer.appendChild(pNode);
+                    }
+                });
+
+                if (!hasSuggestions) {
+                    sugListContainer.innerHTML = '<p class="text-gray-400 py-2">ยังไม่มีข้อเสนอแนะส่งเข้ามา</p>';
+                }
+            }
+
+            const tableBody = document.getElementById('summary-table-body');
+            if (tableBody) {
+                tableBody.innerHTML = '';
+                let grandTotalSum = 0;
+                let grandTotalCount = 0;
+
+                sectionsConfig.forEach(sec => {
+                    sec.items.forEach((itemText, iIdx) => {
+                        const key = `${sec.id}_${iIdx}`;
+                        const itemData = itemSummaries[key];
+                        const avg = itemData.count > 0 ? (itemData.sum / itemData.count) : 0;
+                        grandTotalSum += itemData.sum;
+                        grandTotalCount += itemData.count;
+                        const interpretation = interpretScore(count > 0 ? avg : 0);
+
+                        const tr = document.createElement('tr');
+                        tr.className = "hover:bg-sky-50/30 transition";
+                        let sectionTd = '';
+                        if (iIdx === 0) {
+                            sectionTd = `<td class="p-3 font-bold text-center border-r border-gray-100 align-middle text-gray-700 ${sec.color}" rowspan="${sec.items.length}">${sec.title}</td>`;
+                        }
+
+                        tr.innerHTML = `
+                            ${sectionTd}
+                            <td class="p-3 text-center text-gray-400 font-mono">${iIdx + 1}</td>
+                            <td class="p-3 text-gray-700">${itemText}</td>
+                            <td class="p-3 text-center text-gray-500 font-medium">${count}</td>
+                            <td class="p-3 text-center font-bold text-sky-500 font-mono">${count > 0 ? avg.toFixed(2) : '0.00'}</td>
+                            <td class="p-3 text-center">
+                                <span class="px-2.5 py-1 text-xs font-semibold rounded-full border ${interpretation.class}">
+                                    ${interpretation.text}
+                                </span>
+                            </td>
+                        `;
+                        tableBody.appendChild(tr);
+                    });
+                });
+
+                const grandAvg = grandTotalCount > 0 ? (grandTotalSum / grandTotalCount) : 0;
+                const grandInterpretation = interpretScore(count > 0 ? grandAvg : 0);
+                const tableFooter = document.getElementById('summary-table-footer');
+                if (tableFooter) {
+                    tableFooter.innerHTML = `
+                        <td class="p-3.5 text-center" colspan="3">รวมภาพรวมทั้งหมด</td>
+                        <td class="p-3.5 text-center font-mono">${count}</td>
+                        <td class="p-3.5 text-center font-mono text-base font-black">${count > 0 ? grandAvg.toFixed(2) : '0.00'}</td>
+                        <td class="p-3.5 text-center">
+                            <span class="bg-white/20 backdrop-blur-sm text-white px-3 py-1 rounded-full text-xs font-bold border border-white/30">
+                                ${grandInterpretation.text}
+                            </span>
+                        </td>
+                    `;
+                }
+            }
+
+            renderChart(sectionSums, sectionCounts);
+        }
+
+        function renderChart(sums, counts) {
+            const canvas = document.getElementById('dashboardChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            const ctx = canvas.getContext('2d');
+            const labels = sectionsConfig.map(s => s.title);
+            const chartData = sectionsConfig.map(s => counts[s.id] > 0 ? parseFloat((sums[s.id] / counts[s.id]).toFixed(2)) : 0);
+
+            if (chartInstance) { chartInstance.destroy(); }
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'คะแนนเฉลี่ย', data: chartData,
+                        backgroundColor: 'rgba(99, 179, 237, 0.7)', borderColor: 'rgb(99, 179, 237)',
+                        borderWidth: 1.5, borderRadius: 8, barThickness: window.innerWidth < 640 ? 20 : 45
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, max: 4.0, min: 0, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+
+        function clearAllData() {
+            if (confirm('คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลทั้งหมดเป็น 0?')) {
+                appData.responses = [];
+                saveDataToStorage();
+                renderAdminDashboard();
+            }
+        }
+
+        function loadMockData() {
+            const mockResponses = [];
+            for (let i = 0; i < 16; i++) {
+                const resp = {
+                    timestamp: new Date().toISOString(),
+                    scores: {
+                        'sec1_0': i < 12 ? 4 : 3, 'sec1_1': i < 11 ? 4 : 3, 'sec1_2': i < 11 ? 4 : 3,
+                        'sec1_3': i < 13 ? 4 : 3, 'sec1_4': i < 11 ? 4 : 3, 'sec1_5': i < 10 ? 4 : 3,
+                        'sec2_0': i < 11 ? 4 : 3, 'sec2_1': i < 12 ? 4 : 3, 'sec2_2': i < 13 ? 4 : 3,
+                        'sec2_3': i < 14 ? 4 : 3, 'sec2_4': i < 12 ? 4 : 3, 'sec2_5': i < 12 ? 4 : 3,
+                        'sec3_0': i < 10 ? 4 : (i < 15 ? 3 : 2), 'sec3_1': i < 11 ? 4 : 3, 'sec3_2': i < 10 ? 4 : 3, 'sec3_3': i < 10 ? 4 : 3,
+                        'sec4_0': i < 10 ? 4 : (i < 15 ? 3 : 2), 'sec4_1': i < 10 ? 4 : 3
+                    },
+                    suggestion: i === 2 ? "วิทยากรอธิบายดีมากครับ" : (i === 5 ? "อยากให้เพิ่มเวลาในส่วนเวิร์กชอปครับ" : "")
+                };
+                mockResponses.push(resp);
+            }
+            appData.responses = mockResponses;
+            saveDataToStorage();
+            renderAdminDashboard();
+            alert('โหลดข้อมูลจำลอง 16 คนสำเร็จ คะแนนและข้อเสนอแนะจะแสดงผลทันที!');
+        }
+
+        function exportToExcel() {
+            if (appData.responses.length === 0) { alert('ยังไม่มีข้อมูลให้ดาวน์โหลด'); return; }
+            if (typeof XLSX === 'undefined') { alert('ไลบรารีสปรีดชีตไม่พร้อมใช้งาน'); return; }
+            
+            const summaryRows = [
+                ['แบบสรุปผลการประเมินความพึงพอใจในการอบรม'],
+                [`หลักสูตร: ${appData.courseName}`], [`วันที่อบรม: ${appData.courseDate}`], [],
+                ['หมวดหมู่', 'ลำดับ', 'หัวข้อการประเมิน', 'จำนวนผู้ประเมิน', 'คะแนนเฉลี่ย', 'เกณฑ์การประเมิน']
+            ];
+
+            const itemSummaries = {};
+            sectionsConfig.forEach(sec => {
+                sec.items.forEach((_, iIdx) => { itemSummaries[`${sec.id}_${iIdx}`] = { sum: 0, count: 0 }; });
+            });
+
+            appData.responses.forEach(resp => {
+                Object.keys(resp.scores).forEach(key => {
+                    if (itemSummaries[key]) { itemSummaries[key].sum += resp.scores[key]; itemSummaries[key].count += 1; }
+                });
+            });
+
+            let grandTotalSum = 0, grandTotalCount = 0;
+            sectionsConfig.forEach(sec => {
+                sec.items.forEach((itemText, iIdx) => {
+                    const key = `${sec.id}_${iIdx}`;
+                    const s = itemSummaries[key];
+                    const avg = s.count > 0 ? parseFloat((s.sum / s.count).toFixed(2)) : 0;
+                    grandTotalSum += s.sum; grandTotalCount += s.count;
+                    summaryRows.push([sec.title, iIdx + 1, itemText, appData.responses.length, avg, interpretScore(avg).text]);
+                });
+            });
+
+            const grandAvg = grandTotalCount > 0 ? parseFloat((grandTotalSum / grandTotalCount).toFixed(2)) : 0;
+            summaryRows.push([], ['ภาพรวมหลักสูตรสุทธิ', '', 'สรุปผลคะแนนเฉลี่ยทั้งโครงการ', appData.responses.length, grandAvg, interpretScore(grandAvg).text]);
+
+            const sugRows = [['ความคิดเห็นและข้อเสนอแนะเพิ่มเติมจากผู้รับการอบรม'], []];
+            appData.responses.forEach(resp => {
+                if (resp.suggestion && resp.suggestion.trim() !== "") {
+                    sugRows.push([resp.suggestion]);
+                }
+            });
+
+            const wb = XLSX.utils.book_new();
+            const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+            const wsSug = XLSX.utils.aoa_to_sheet(sugRows);
+            XLSX.utils.book_append_sheet(wb, wsSummary, "สรุปผลภาพรวม");
+            XLSX.utils.book_append_sheet(wb, wsSug, "ข้อเสนอแนะ");
+            XLSX.writeFile(wb, `ผลการประเมิน_${appData.courseName.replace(/ /g, '_')}.xlsx`);
+        }
+    </script>
+</body>
+</html>
